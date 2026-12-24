@@ -53,7 +53,7 @@ def _run(parser, program):
     except KeyboardInterrupt:
         sys.exit(1)
     except (jsonpatch.JsonPatchException, jsonpatch.JsonPointerException,
-            ValueError, OSError) as ex:
+            ValueError, OSError, RecursionError) as ex:
         parser.exit(2, '{0}: error: {1}\n'.format(parser.prog, ex))
 
 

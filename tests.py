@@ -3468,6 +3468,29 @@ class CommandLineTests(ScriptRunner, unittest.TestCase):
         for part in parts:
             self.assertIn(part, res.stderr)
 
+    def test_cli_reports_excessive_nesting_as_error(self):
+        # Bound the recursion limit so this exercises real nested JSON on
+        # different Python versions without depending on a platform's limit.
+        src = os.path.join(self.dir, 'deep.json')
+        dst = os.path.join(self.dir, 'other.json')
+        original = '[' * 200 + '0' + ']' * 200
+        with open(src, 'w', encoding='utf-8') as f:
+            f.write(original)
+        with open(dst, 'w', encoding='utf-8') as f:
+            f.write('[' * 200 + '1' + ']' * 200)
+        patch = self.write('patch.json', [])
+        for program, args in (('jsondiff', [src, dst]),
+                              ('jsonpatch', [src, patch]),
+                              ('jsonpatch', ['-i', src, patch])):
+            with self.subTest(program=program, args=args):
+                code = ('import sys, jsonpatch_cli; '
+                        'sys.setrecursionlimit(100); '
+                        'jsonpatch_cli.{0}_main()'.format(program))
+                res = self.run_python(code, *args)
+                self.assert_error(res, program, 'recursion')
+                with open(src, encoding='utf-8') as f:
+                    self.assertEqual(f.read(), original)
+
     def test_jsondiff_reports_invalid_json(self):
         src = self.write('a.json', {'a': 1})
         dst = os.path.join(self.dir, 'b.json')
